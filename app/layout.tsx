@@ -1,0 +1,3 @@
+import type { Metadata } from 'next'; import './globals.css'; import { StoreProvider } from '@/store/store'; import Header from '@/components/Header';
+export const metadata: Metadata = { title: 'CineMatch — найди фильм под настроение', description: 'Удобный каталог фильмов с персональными рекомендациями, поиском и избранным.' };
+export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="ru"><body><StoreProvider><Header /><main>{children}</main><footer className="footer"><div className="container footer-inner"><span>✦ CineMatch</span><span>Кино под твоё настроение · Автономная версия</span></div></footer></StoreProvider></body></html> }
