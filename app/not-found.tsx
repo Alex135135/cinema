@@ -1,0 +1,1 @@
+import Link from 'next/link'; export default function NotFound() { return <div className="container page empty"><h1>Фильм не найден</h1><p>Возможно, ссылка неверна.</p><Link className="btn primary" href="/">На главную</Link></div> }
