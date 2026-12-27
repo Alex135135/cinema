@@ -1,52 +1,62 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { movies, genres } from '@/lib/movies';
 import MovieCard from './MovieCard';
 
-export default function Catalog() {
-    const [q, setQ] = useState('');
-    const [genre, setGenre] = useState('Все жанры');
-    const [sort, setSort] = useState<'rating' | 'new' | 'title'>('rating');
-    const [year, setYear] = useState<'all' | '2020' | '2010' | 'older'>('all');
+interface MovieFilters {
+    q: string;
+    genre: string;
+    sort: 'rating' | 'new' | 'title';
+    year: 'all' | '2020' | '2010' | 'older';
+}
 
-    const filterMovies = useMemo(() => {
+export default function Catalog() {
+    const [filters, setFilters] = useState<MovieFilters>({
+        q: '',
+        genre: 'Все жанры',
+        sort: 'rating',
+        year: 'all',
+    });
+
+    const updateFilter = useCallback((key: keyof MovieFilters, value: string) => {
+        setFilters(prev => ({ ...prev, [key]: value }));
+    }, []);
+
+    const filteredMovies = useMemo(() => {
+        const { q, genre, sort, year } = filters;
         const query = q.trim().toLocaleLowerCase('ru');
 
+        const matchesSearch = (title: string | undefined) => {
+            if (!query) return true;
+            const movieTitle = title?.toLocaleLowerCase('ru') ?? '';
+            return movieTitle.includes(query);
+        };
+
+        const matchesGenre = (movieGenres: string[] | undefined) => {
+            if (genre === 'Все жанры') return true;
+            return movieGenres?.includes(genre) ?? false;
+        };
+
+        const matchesYear = (movieYear: number | undefined) => {
+            const yearValue = movieYear ?? 0;
+
+            switch (year) {
+                case 'all': return true;
+                case '2020': return yearValue >= 2020;
+                case '2010': return yearValue >= 2010 && yearValue < 2020;
+                case 'older': return yearValue < 2010;
+                default: return true;
+            }
+        };
+
         return movies
-            .filter((m) => {
-                // Поиск по названию (с защитой от отсутствия title)
-                const title = m.title?.toLocaleLowerCase('ru') ?? '';
-                const matchesSearch = title.includes(query);
-
-                // Фильтр по жанру
-                const matchesGenre =
-                    genre === 'Все жанры' || (m.genres?.includes(genre) ?? false);
-
-                // Фильтр по году
-                const yearValue = m.year ?? 0;
-                let matchesYear = true;
-
-                switch (year) {
-                    case 'all':
-                        matchesYear = true;
-                        break;
-                    case '2020':
-                        matchesYear = yearValue >= 2020;
-                        break;
-                    case '2010':
-                        // 2010 <= year < 2020
-                        matchesYear = yearValue >= 2010 && yearValue < 2020;
-                        break;
-                    case 'older':
-                        // year < 2010
-                        matchesYear = yearValue < 2010;
-                        break;
-                }
-
-                return matchesSearch && matchesGenre && matchesYear;
-            })
+            .filter(movie =>
+                matchesSearch(movie.title) &&
+                matchesGenre(movie.genres) &&
+                matchesYear(movie.year)
+            )
             .sort((a, b) => {
                 if (sort === 'rating') {
                     return (b.rating ?? 0) - (a.rating ?? 0);
@@ -54,12 +64,11 @@ export default function Catalog() {
                 if (sort === 'new') {
                     return (b.year ?? 0) - (a.year ?? 0);
                 }
-                // По названию (с учётом локали и защитой от отсутствия поля)
                 const aTitle = a.title ?? '';
                 const bTitle = b.title ?? '';
                 return aTitle.localeCompare(bTitle, 'ru');
             });
-    }, [q, genre, sort, year]);
+    }, [filters]);
 
     return (
         <section id="catalog" className="section">
@@ -78,8 +87,8 @@ export default function Catalog() {
                     <input
                         id="catalog-search"
                         type="text"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
+                        value={filters.q}
+                        onChange={(e) => updateFilter('q', e.target.value)}
                         placeholder="Название фильма..."
                         aria-label="Поиск по названию фильма"
                     />
@@ -90,8 +99,8 @@ export default function Catalog() {
                     <select
                         id="catalog-genre"
                         aria-label="Выбор жанра"
-                        value={genre}
-                        onChange={(e) => setGenre(e.target.value)}
+                        value={filters.genre}
+                        onChange={(e) => updateFilter('genre', e.target.value)}
                     >
                         {genres.map((g) => (
                             <option key={`genre-${g}`} value={g}>
@@ -104,10 +113,8 @@ export default function Catalog() {
                 <select
                     id="catalog-year"
                     aria-label="Выбор периода по году выпуска"
-                    value={year}
-                    onChange={(e) =>
-                        setYear(e.target.value as 'all' | '2020' | '2010' | 'older')
-                    }
+                    value={filters.year}
+                    onChange={(e) => updateFilter('year', e.target.value)}
                 >
                     <option value="all">Все годы</option>
                     <option value="2020">2020 и новее</option>
@@ -118,10 +125,8 @@ export default function Catalog() {
                 <select
                     id="catalog-sort"
                     aria-label="Сортировка результатов"
-                    value={sort}
-                    onChange={(e) =>
-                        setSort(e.target.value as 'rating' | 'new' | 'title')
-                    }
+                    value={filters.sort}
+                    onChange={(e) => updateFilter('sort', e.target.value as 'rating' | 'new' | 'title')}
                 >
                     <option value="rating">По рейтингу</option>
                     <option value="new">Сначала новые</option>
@@ -131,8 +136,8 @@ export default function Catalog() {
 
             {filteredMovies.length ? (
                 <div className="movie-grid">
-                    {filteredMovies.map((m) => (
-                        <MovieCard key={m.id} movie={m} />
+                    {filteredMovies.map((movie) => (
+                        <MovieCard key={movie.id} movie={movie} />
                     ))}
                 </div>
             ) : (
